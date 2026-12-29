@@ -7,82 +7,72 @@
   <img src="https://img.shields.io/badge/license-GPLv2%20%2B%20BSD--3--Clause-green?style=flat-square" alt="License">
 </p>
 
-Kext yang gw pakai sendiri di HP EliteBook 840 G6, macOS 26.4, Wi-Fi Intel AX200.
-Dulu AirDrop, kamera, sama mic nggak jalan di laptop ini. Sekarang jalan semua bro.
-Gw taruh di sini biar gampang update, sekalian nggak hilang.
+Kernel extensions for the HP EliteBook 840 G6 running macOS 26.4 with an Intel AX200 wireless card. This repository collects the fixes required to enable AirDrop, the internal camera, and the internal microphone on this machine.
 
 ## Status
 
-| Fitur | Keadaan |
+All features below were verified on physical hardware on 29 December 2026.
+
+| Feature | Status |
 | --- | --- |
-| AirDrop | Work, dites 29 Des 2026 |
-| Handoff / Universal Clipboard | Work, copy di iPhone paste di Mac |
-| Instant Hotspot | Work, nyambung sendiri ke hotspot iPhone |
-| Kamera internal Quanta `0408:5343` | Work sejak 27 Des 2026 |
-| Mic internal ALC215 | Work, layout 6 |
-| Wi-Fi | 5 GHz stabil bro. 2,4 GHz masih putus-putus, ini PR-nya |
+| AirDrop | Working |
+| Handoff / Universal Clipboard | Working |
+| Instant Hotspot | Working, automatic join |
+| Internal camera (Quanta `0408:5343`) | Working |
+| Internal microphone (ALC215) | Working, layout 6 |
+| Wi-Fi | Stable on 5 GHz. Periodic drops on 2.4 GHz remain under investigation |
 
-## Isinya
+## Components
 
-### ForbiddenItlwm versi MJR
+### ForbiddenItlwm (MJR fork)
 
-Fork dari [retropineaple/ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm).
-Upstream buat macOS 26.7, laptop gw masih 26.4, jadi pola `bluetoothd`-nya gw port sendiri:
+A fork of [retropineaple/ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm). Upstream targets macOS 26.7; this fork ports the required `bluetoothd` patterns to macOS 26.4:
 
-- `BTLEAdvFixup/BTLEAdvPatches.hpp` — pola byte bluetoothd 26.4 + IRK wrapper buat Instant Hotspot.
-- `ForbiddenItlwm/AWDLBuildGuard.cpp` — tanpa ini boot hang bro.
-- `tools/build-cross.py` — build tanpa Xcode, ini yang gw pakai.
+- `BTLEAdvFixup/BTLEAdvPatches.hpp` — macOS 26.4 `bluetoothd` byte patterns and IRK wrappers for Instant Hotspot.
+- `ForbiddenItlwm/AWDLBuildGuard.cpp` — AWDL guard fix; without it, boot hangs on this machine.
+- `tools/build-cross.py` — cross-build script used for the release binaries.
 
-Boot-args di mesin gw:
+Boot arguments used on the reference machine:
 
 ```
 -btleadv -itlawdlanybuild -btleadvnodupfilter -btleadvlocalkeys -btleadvirklist
 itlwm_scanout=240 itlwm_lqmint=10 -itlawdlunassoc -itlwmlidwake
 ```
 
-Jangan tambah `-btleadvswirk` di AX200 bro. Itu buat kartu lain (`8087:0AAA`), di sini malah rusak.
-Mau update macOS? Boot sekali tanpa flag `-btleadv*` dulu.
+Do not add `-btleadvswirk` on the AX200. That flag targets a different controller (`8087:0AAA`) and breaks functionality here. Before a macOS update, boot once without the `-btleadv*` flags.
 
 ### HPQuantaUVCFix
 
-Ada di `extras/HPQuantaUVCFix`. Kameranya jawab probe 48 byte, macOS minta 34, preview jadi hitam.
-Kext ini balikin 34 byte pertama aja. Mau bandingin? Matikan pakai `-hpquantauvcoff`.
+Located in `extras/HPQuantaUVCFix`. The camera returns a 48-byte UVC probe response where macOS expects 34 bytes, resulting in a black preview. This kext returns the first 34 bytes. It can be disabled with `-hpquantauvcoff` for comparison.
 
 ### IntelSSTDMIC
 
-Ada di `extras/IntelSSTDMIC`. Mic laptop ini nempel di DSP Intel, bukan di codec ALC215, makanya bawaan macOS diam aja.
-Pakai layout 6: `-sstdmiclayout=6`, `alcid=18` tetap.
+Located in `extras/IntelSSTDMIC`. The internal microphone is attached to the Intel SST DSP rather than the ALC215 codec, so it is not detected by macOS by default. Use layout 6 with `-sstdmiclayout=6` and keep `alcid=18`.
 
-## Cara pakai
+## Installation
 
-1. Ambil zip di [Releases](https://github.com/bangmujer/MJR-840G6-Kexts/releases). Isinya kext persis dari EFI yang lagi jalan di laptop gw.
-2. Backup EFI dulu bro, selalu. Tes dari EFI-backup, aman baru pindah ke EFI utama.
-3. Masih pakai injeksi Wi-Fi legacy OCLP (`IOSkywalkFamily` / `IO80211FamilyLegacy`)? Matikan. ForbiddenItlwm nggak akur sama itu.
-4. Pasang boot-args di atas, reboot, tes sendiri.
+1. Download the kext archive from [Releases](https://github.com/bangmujer/MJR-840G6-Kexts/releases). It contains the exact binaries running on the reference machine.
+2. Back up the existing EFI first. Test from a backup EFI and move to the primary EFI only after verification.
+3. Disable any OCLP legacy Wi-Fi injection (`IOSkywalkFamily` / `IO80211FamilyLegacy`). ForbiddenItlwm is incompatible with that stack.
+4. Apply the boot arguments above, reboot, and verify each feature.
 
-## Build sendiri
+## Building from Source
 
-Firmware Intel nggak gw ikutkan di repo. Ambil dari upstream, cek `itlwm/firmware/README.md`.
-Siapkan juga [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK) di root repo.
-Build pakai Xcode kayak upstream, atau `tools/build-cross.py --target tahoe`.
+Intel firmware is not vendored in this repository. Obtain it from upstream as described in `itlwm/firmware/README.md`, and place [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK) at the repository root. Build with Xcode as upstream does, or with `tools/build-cross.py --target tahoe`.
 
-## Kredit
+## Credits
 
-Repo ini berdiri di atas kerja orang lain bro. Kreditnya:
-
-- [retropineaple](https://github.com/retropineaple) — [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm) + BTLEAdvFixup, basis fork ini.
-- [OpenIntelWireless](https://github.com/OpenIntelWireless) / [zxystd](https://github.com/zxystd) — [itlwm](https://github.com/OpenIntelWireless/itlwm), driver Intel Wi-Fi-nya.
-- [Qonfused (Cory Bennett)](https://github.com/Qonfused) — [AzureWaveUVCFix](https://github.com/Qonfused/AzureWaveUVCFix), pola fix kamera yang gw ikuti.
-- [qqaoshi888](https://github.com/qqaoshi888) — [IntelSSTDMIC](https://github.com/qqaoshi888/IntelSSTDMIC) + [TGLDmicEx](https://github.com/qqaoshi888/TGLDmicEx).
+- [retropineaple](https://github.com/retropineaple) — [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm) and BTLEAdvFixup, the basis of this fork.
+- [OpenIntelWireless](https://github.com/OpenIntelWireless) / [zxystd](https://github.com/zxystd) — [itlwm](https://github.com/OpenIntelWireless/itlwm), the Intel Wi-Fi driver.
+- [Qonfused (Cory Bennett)](https://github.com/Qonfused) — [AzureWaveUVCFix](https://github.com/Qonfused/AzureWaveUVCFix), the pattern followed by the camera fix.
+- [qqaoshi888](https://github.com/qqaoshi888) — [IntelSSTDMIC](https://github.com/qqaoshi888/IntelSSTDMIC) and [TGLDmicEx](https://github.com/qqaoshi888/TGLDmicEx).
 - [labrouss](https://github.com/labrouss) — [TGLDmic](https://github.com/labrouss/TGLDmic).
-- [acidanthera](https://github.com/acidanthera) — [Lilu](https://github.com/acidanthera/Lilu) + [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK).
-- [thesofproject](https://github.com/thesofproject) — [sof-bin](https://github.com/thesofproject/sof-bin), firmware SOF buat mic.
-- [MJR](https://github.com/bangmujer) — port 26.4, IRK wrapper, AWDL guard, config kamera/mic, tes di 840 G6.
+- [acidanthera](https://github.com/acidanthera) — [Lilu](https://github.com/acidanthera/Lilu) and [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK).
+- [thesofproject](https://github.com/thesofproject) — [sof-bin](https://github.com/thesofproject/sof-bin), SOF firmware for the microphone.
+- [MJR](https://github.com/bangmujer) — macOS 26.4 port, IRK wrappers, AWDL guard, camera/microphone configuration, and hardware testing on the 840 G6.
 
-## Lisensi
+## License
 
-ForbiddenItlwm/BTLEAdvFixup ikut upstream: GPLv2, cek [LICENSE](LICENSE).
-HPQuantaUVCFix + IntelSSTDMIC BSD-3-Clause, lisensinya di folder masing-masing.
-Firmware Intel/SOF lisensi pemiliknya.
+ForbiddenItlwm and BTLEAdvFixup are licensed under GPLv2, following upstream. See [LICENSE](LICENSE). HPQuantaUVCFix and IntelSSTDMIC are licensed under BSD-3-Clause; their license texts are in their respective directories. Intel and SOF firmware remain under their owners' licenses.
 
-Pakai di hardware sendiri, risiko sendiri bro. Simpan rescue EFI di USB, jangan cuma percaya satu EFI.
+Use on hardware you own, at your own risk. Keep a rescue EFI on USB media.
