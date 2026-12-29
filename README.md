@@ -21,6 +21,7 @@ All features below were verified on physical hardware on 29 December 2026.
 | Internal camera (Quanta `0408:5343`) | Working |
 | Internal microphone (ALC215) | Working, layout 6 |
 | Wi-Fi | Stable on 5 GHz. Periodic drops on 2.4 GHz remain under investigation |
+| OpenCore picker theme | MJR-Dev, full-screen circuit background, blue icons |
 
 ## Components
 
@@ -56,6 +57,31 @@ Located in `extras/IntelSSTDMIC`. The internal microphone is attached to the Int
 3. Disable any OCLP legacy Wi-Fi injection (`IOSkywalkFamily` / `IO80211FamilyLegacy`). ForbiddenItlwm is incompatible with that stack.
 4. Apply the boot arguments above, reboot, and verify each feature.
 
+## OpenCore Theme (MJR-Dev)
+
+Located in `extras/opencore-theme/MJR/MJR-Dev`. This is the boot picker theme used on the reference machine: a blue circuit background (full-screen at 1920×1080, with a 3840×2160 Retina variant in the same `.icns`) and matching blue icons for macOS, Recovery, Shell, Reset NVRAM, and Windows.
+
+To install, copy the `MJR` folder into `EFI/OC/Resources/Image/` on the EFI partition, then set the following in `config.plist`:
+
+```xml
+<key>Misc</key>
+<dict>
+    <key>Boot</key>
+    <dict>
+        <key>HideAuxiliary</key>
+        <true/>
+        <key>PickerVariant</key>
+        <string>MJR\MJR-Dev</string>
+        <key>Timeout</key>
+        <integer>5</integer>
+    </dict>
+</dict>
+```
+
+`Timeout` is the picker countdown in seconds before the default entry boots. `HideAuxiliary` keeps auxiliary entries (Shell, Reset NVRAM, backup EFI) hidden; press Space in the picker to reveal them. The theme requires OpenCanopy; set `Misc > Boot > PickerMode` to `External` and ensure the `OpenCanopy.efi` driver is present and enabled.
+
+Theme design and icons by [MJR](https://github.com/bangmujer).
+
 ## Building from Source
 
 Intel firmware is not vendored in this repository. Obtain it from upstream as described in `itlwm/firmware/README.md`, and place [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK) at the repository root. Build with Xcode as upstream does, or with `tools/build-cross.py --target tahoe`.
@@ -69,7 +95,7 @@ Intel firmware is not vendored in this repository. Obtain it from upstream as de
 - [labrouss](https://github.com/labrouss) — [TGLDmic](https://github.com/labrouss/TGLDmic).
 - [acidanthera](https://github.com/acidanthera) — [Lilu](https://github.com/acidanthera/Lilu) and [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK).
 - [thesofproject](https://github.com/thesofproject) — [sof-bin](https://github.com/thesofproject/sof-bin), SOF firmware for the microphone.
-- [MJR](https://github.com/bangmujer) — macOS 26.4 port, IRK wrappers, AWDL guard, camera/microphone configuration, and hardware testing on the 840 G6.
+- [MJR](https://github.com/bangmujer) — macOS 26.4 port, IRK wrappers, AWDL guard, camera/microphone configuration, MJR-Dev picker theme, and hardware testing on the 840 G6.
 
 ## License
 
